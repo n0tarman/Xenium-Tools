@@ -23,7 +23,7 @@ static unsigned int file_count = 0;
 static unsigned int bytes_remaining = 0;
 static unsigned int bytes_total = 0;
 static unsigned int validation_errors = 0;
-static uint8_t file_data[XENIUM_FLASH_SIZE];
+static uint8_t file_data[XENIUM_FLASH_SIZE_MAX];
 static uint32_t text_colour = COLOUR_BLACK;
 static uint32_t led_colour = COLOUR_BLACK;
 
@@ -207,7 +207,7 @@ int main()
         {
             static const char *list_items[] = {"Check Flash Chip",
                                                "Dump Xenium Flash Memory",
-                                               "Write a Raw 2MB Flash Dump",
+                                               "Write a Raw 2MB/4MB Flash Dump",
                                                "Write XeniumOS 2.3.1 File",
                                                "Cycle the Xenium RGB LED",
                                                "Exit",
@@ -228,21 +228,29 @@ int main()
                             break;
                         uint8_t manufacturer_id, device_id;
                         xenium_chip_ids(&manufacturer_id, &device_id);
-                        if (device_id == 0xC4)
+                        const char *chip_size = "Unknown";
+                        if (device_id == XENIUM_DEVICE_ID)
                         {
                             text_colour = COLOUR_GREEN;
+                            chip_size = "2MB";
+                        }
+                        else if (device_id == XENIUM_DEVICE_ID_4MB)
+                        {
+                            text_colour = COLOUR_GREEN;
+                            chip_size = "4MB";
                         }
                         else
                         {
                             text_colour = COLOUR_ORANGE;
                         }
-                        stbsp_snprintf(info_text, sizeof(info_text), "Man ID: 0x%02X Dev ID: 0x%02x",
-                                       manufacturer_id, device_id);
+                        stbsp_snprintf(info_text, sizeof(info_text), "Man ID: 0x%02X Dev ID: 0x%02x (%s)",
+                                       manufacturer_id, device_id, chip_size);
                         break;
                     case 1: // Dump Xenium Flash Memory
                         if (write_busy)
                             break;
-                        xenium_flash_read_stream(0, file_data, XENIUM_FLASH_SIZE);
+                        uint32_t dump_size = xenium_flash_detect();
+                        xenium_flash_read_stream(0, file_data, dump_size);
 
                         SYSTEMTIME st;
                         GetLocalTime(&st);
@@ -253,7 +261,7 @@ int main()
                         FILE *fp = fopen(path, "wb");
                         if (fp)
                         {
-                            fwrite(file_data, XENIUM_FLASH_SIZE, 1, fp);
+                            fwrite(file_data, dump_size, 1, fp);
                             fclose(fp);
                             text_colour = COLOUR_GREEN;
                             stbsp_snprintf(info_text, sizeof(info_text), "Wrote to %s", path);
@@ -330,6 +338,9 @@ int main()
                     if (selected_file[0] != '\0')
                     {
                         size_t wanted_file_size = (write_start_raw) ? XENIUM_FLASH_SIZE : XENIUM_FLASH_UPDATE_FILE_SIZE;
+                        // A raw write can be a standard 2MB image, or a full 4MB image if a 4MB chip is fitted.
+                        // A 2MB image on a 4MB chip only rewrites the standard area and leaves the extension alone.
+                        uint32_t flash_size = xenium_flash_detect();
                         size_t file_size = 0;
                         size_t rb = 0;
                         FILE *fp = fopen(selected_file, "rb");
@@ -338,11 +349,15 @@ int main()
                             fseek(fp, 0, SEEK_END);
                             file_size = ftell(fp);
                             fseek(fp, 0, SEEK_SET);
+                            if (write_start_raw && file_size == XENIUM_FLASH_SIZE_MAX && flash_size == XENIUM_FLASH_SIZE_MAX)
+                            {
+                                wanted_file_size = XENIUM_FLASH_SIZE_MAX;
+                            }
                             if (file_size == wanted_file_size)
                             {
                                 rb = fread(file_data, 1, file_size, fp);
-                                fclose(fp);
                             }
+                            fclose(fp);
                         }
                         if (rb == wanted_file_size)
                         {
