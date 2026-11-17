@@ -29,6 +29,9 @@ static inline uint8_t xenium_get_bank() {
 }
 
 // FLASH MEMORY INTERFACE
+// Set by xenium_flash_detect(). Selects the MX29LV320ET geometry instead of the 29LV160 one.
+static bool flash_is_4mb = false;
+
 static inline void lpc_send_byte(uint32_t address, uint8_t data) {
     volatile uint8_t *lpc_mem_map = (volatile uint8_t *)LPC_MEMORY_BASE;
     lpc_mem_map[address] = data;
@@ -39,7 +42,7 @@ static inline uint8_t xenium_flash_read_byte(uint32_t address) {
     return lpc_mem_map[address];
 }
 
-static inline void xenium_busy_wait(uint8_t address) {
+static inline void xenium_busy_wait(uint32_t address) {
     volatile uint8_t dummy;
     while ((dummy = xenium_flash_read_byte(address)) != xenium_flash_read_byte(address))
         ;
@@ -61,13 +64,25 @@ static void xenium_sector_erase(uint32_t address) {
 }
 
 static uint8_t xenium_address_to_bank(uint32_t address) {
+    if (address >= 0x300000) return XENIUM_BANK_EXT_2_1024; // 0x300000 to 0x3FFFFF (4MB flash only)
+    if (address >= 0x200000) return XENIUM_BANK_EXT_1_1024; // 0x200000 to 0x2FFFFF (4MB flash only)
     if (address < 0x100000) return XENIUM_BANK_1_1024;      // 0x000000 to 0x0FFFFF
     if (address < 0x180000) return XENIUM_BANK_XENIUMOS;    // 0x100000 to 0x17FFFF
     if (address < 0x1C0000) return XENIUM_BANK_BOOTLOADER;  // 0x180000 to 0x1BFFFF
-    return XENIUM_BANK_RECOVERY;                            // 0x1C0000 to 0xFFFFFF
+    return XENIUM_BANK_RECOVERY;                            // 0x1C0000 to 0x1FFFFF
 }
 
+// Sector numbers only need to be unique per physical sector. They are used to detect when a new sector must be erased.
 static uint8_t xenium_address_to_sector(uint32_t address) {
+    if (flash_is_4mb) {
+        // MX29LV320ET. The CPLD maps the standard 2MB layout to the upper half of the chip, so the chip's
+        // 8 x 8kB boot sectors (0x3F0000+) appear at 0x1F0000 to 0x1FFFFF. The extension at 0x200000+ is the
+        // lower half of the chip, which is all 64kB sectors.
+        if (address >= 0x200000) return 39 + (address - 0x200000) / XENIUM_FLASH_SECTOR_SIZE; // 39 to 70
+        if (address <= 0x1EFFFF) return address / XENIUM_FLASH_SECTOR_SIZE;                 // 0 to 30
+        return 31 + (address - 0x1F0000) / 0x2000;                                        // 31 to 38
+    }
+    // 29LV160 top boot
     if (address <= 0x1EFFFF) return address / XENIUM_FLASH_SECTOR_SIZE;
     if (address <= 0x1F7FFF) return 31;
     if (address <= 0x1F9FFF) return 32;
@@ -141,7 +156,7 @@ bool xenium_flash_program_stream(uint32_t address, uint8_t *data, uint32_t *len,
         // Verify the data
         // On a legacy xodus xenium these sectors are protected, so don't worry about verifying this data
         // FIXME, only skip on a legacy xenium
-        if (sector == 28 || sector == 29 || sector == 32) {
+        if (!flash_is_4mb && (sector == 28 || sector == 29 || sector == 32)) {
             continue;
         }
 
@@ -176,5 +191,14 @@ void xenium_chip_ids(uint8_t *manufacturer_id, uint8_t *device_id) {
     *device_id = 0x00;
     *manufacturer_id = xenium_flash_read_byte(0x00);
     *device_id = xenium_flash_read_byte(0x02);
+    // Leave autoselect mode, otherwise following reads return ID data instead of the array
+    xenium_reset();
     xenium_set_bank(original_bank);
+}
+
+uint32_t xenium_flash_detect(void) {
+    uint8_t manufacturer_id, device_id;
+    xenium_chip_ids(&manufacturer_id, &device_id);
+    flash_is_4mb = (device_id == XENIUM_DEVICE_ID_4MB);
+    return flash_is_4mb ? XENIUM_FLASH_SIZE_MAX : XENIUM_FLASH_SIZE;
 }
