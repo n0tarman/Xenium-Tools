@@ -41,14 +41,23 @@
 #define XENIUM_BANK_2_512       8
 #define XENIUM_BANK_1_1024      9
 #define XENIUM_BANK_RECOVERY    10
-#define XENIUM_BANK_EXT_1_1024  11 // 0x200000 to 0x2FFFFF. 4MB flash only
-#define XENIUM_BANK_EXT_2_1024  12 // 0x300000 to 0x3FFFFF. 4MB flash only
+// 4MB flash (MX29LV320ET) with a 4MB capable OpenXenium CPLD only. 0xEF bit 7 selects the lower half of the chip,
+// which software sees as 0x200000 to 0x3FFFFF. Bit 7 clear is the standard 2MB layout in the upper half.
+#define XENIUM_BANK_LOWER_HALF  0x80
+#define XENIUM_BANK_EXT_1_1024  (XENIUM_BANK_LOWER_HALF | XENIUM_BANK_1_1024) // 0x89: 0x200000 to 0x2FFFFF
+#define XENIUM_BANK_EXT_2_1024  (XENIUM_BANK_LOWER_HALF | 12)                 // 0x8C: 0x300000 to 0x3FFFFF
 
 void xenium_set_led(uint8_t led);
 void xenium_flash_read_stream(uint32_t address, uint8_t *data, uint32_t len);
-bool xenium_flash_program_stream(uint32_t address, uint8_t *data, uint32_t *len, uint32_t *error_count);
+// erase_blank: also erase sectors whose new data is all 0xFF. Use for full raw writes so no old data is left behind.
+// When false, sectors that are all 0xFF in data are left untouched (e.g. to keep user BIOS banks during an OS update).
+bool xenium_flash_program_stream(uint32_t address, uint8_t *data, uint32_t *len, uint32_t *error_count,
+                                 bool erase_blank);
 void xenium_chip_ids(uint8_t *manufacturer_id, uint8_t *device_id);
-// Reads the chip IDs and selects the matching flash geometry. Returns the usable flash size in bytes.
+// True if the CPLD decodes 0xEF bit 7 (A21) for the extra 2MB of a 4MB chip.
+bool xenium_cpld_has_4mb(void);
+// Reads the chip IDs and selects the matching flash geometry. Returns the usable flash size in bytes:
+// 4MB only if both the chip and the CPLD support it.
 // Call this before reading or programming beyond XENIUM_FLASH_SIZE.
 uint32_t xenium_flash_detect(void);
 
