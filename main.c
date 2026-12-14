@@ -234,10 +234,16 @@ int main()
                             text_colour = COLOUR_GREEN;
                             chip_size = "2MB";
                         }
-                        else if (device_id == XENIUM_DEVICE_ID_4MB)
+                        else if (device_id == XENIUM_DEVICE_ID_4MB && xenium_cpld_has_4mb())
                         {
                             text_colour = COLOUR_GREEN;
                             chip_size = "4MB";
+                        }
+                        else if (device_id == XENIUM_DEVICE_ID_4MB)
+                        {
+                            // The extra 2MB needs a CPLD that drives A21. Only the standard 2MB can be used.
+                            text_colour = COLOUR_ORANGE;
+                            chip_size = "4MB chip, CPLD is 2MB only";
                         }
                         else
                         {
@@ -454,7 +460,7 @@ int main()
 
 int write_flash_raw(void *file_data)
 {
-    xenium_flash_program_stream(0, file_data, &bytes_remaining, &validation_errors);
+    xenium_flash_program_stream(0, file_data, &bytes_remaining, &validation_errors, true);
     bytes_remaining = 0;
     return 0;
 }
@@ -462,6 +468,10 @@ int write_flash_raw(void *file_data)
 int write_flash_update(void *selected_file_path)
 {
     uint32_t chunk_len;
+
+    // Select the flash geometry first. The 0x1F0000+ boot sectors differ between the 29LV160 and the MX29LV320ET,
+    // and this path can be reached without a check, dump or raw write having detected the chip.
+    xenium_flash_detect();
 
     uint8_t *_flash_data = malloc(XENIUM_FLASH_SIZE);
     memset(_flash_data, 0xFF, XENIUM_FLASH_SIZE);
@@ -475,7 +485,7 @@ int write_flash_update(void *selected_file_path)
     bytes_remaining = XENIUM_FLASH_SIZE;
     bytes_total = XENIUM_FLASH_SIZE;
 
-    xenium_flash_program_stream(0, _flash_data, &bytes_remaining, &validation_errors);
+    xenium_flash_program_stream(0, _flash_data, &bytes_remaining, &validation_errors, false);
     bytes_remaining = 0;
     free(_flash_data);
 
