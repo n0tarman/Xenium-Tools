@@ -23,7 +23,9 @@
 #define XENIUM_MANUF_ID  0x01
 #define XENIUM_MANUF_ID1  0xC2
 #define XENIUM_DEVICE_ID 0xC4     // 29LV160 top boot (AM29LV160xT, S29AL016xT, MX29LV160xT). 2MB
-#define XENIUM_DEVICE_ID_4MB 0xA7 // MX29LV320ET top boot. 4MB
+// 4MB: 32Mbit top boot chips with the MX29LV320ET sector layout (63 x 64kB + 8 x 8kB at the top), see
+// xenium_is_4mb_flash(). Same list as PrometheOS. Bottom boot parts are not supported.
+#define XENIUM_DEVICE_ID_4MB 0xA7 // Macronix MX29LV320T / MX29LV320ET
 #define XENIUM_FLASH_NUM_SECTORS 35
 #define XENIUM_FLASH_SECTOR_SIZE (0x10000)
 #define XENIUM_FLASH_SIZE (1024 * 1024 * 2)     // Standard Xenium layout
@@ -54,6 +56,8 @@ void xenium_flash_read_stream(uint32_t address, uint8_t *data, uint32_t len);
 bool xenium_flash_program_stream(uint32_t address, uint8_t *data, uint32_t *len, uint32_t *error_count,
                                  bool erase_blank);
 void xenium_chip_ids(uint8_t *manufacturer_id, uint8_t *device_id);
+// True for a supported 4MB (32Mbit top boot) chip.
+bool xenium_is_4mb_flash(uint8_t manufacturer_id, uint8_t device_id);
 // True if the CPLD decodes 0xEF bit 7 (A21) for the extra 2MB of a 4MB chip.
 bool xenium_cpld_has_4mb(void);
 // Reads the chip IDs and selects the matching flash geometry. Returns the usable flash size in bytes:

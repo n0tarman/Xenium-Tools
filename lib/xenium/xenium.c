@@ -68,7 +68,7 @@ static inline uint8_t xenium_get_bank() {
 }
 
 // FLASH MEMORY INTERFACE
-// Set by xenium_flash_detect(). Selects the MX29LV320ET geometry instead of the 29LV160 one.
+// Set by xenium_flash_detect(). Selects the 32Mbit top boot geometry instead of the 29LV160 one.
 static bool flash_is_4mb = false;
 
 static inline void lpc_send_byte(uint32_t address, uint8_t data) {
@@ -114,9 +114,9 @@ static uint8_t xenium_address_to_bank(uint32_t address) {
 // Sector numbers only need to be unique per physical sector. They are used to detect when a new sector must be erased.
 static uint8_t xenium_address_to_sector(uint32_t address) {
     if (flash_is_4mb) {
-        // MX29LV320ET. The CPLD maps the standard 2MB layout to the upper half of the chip, so the chip's
-        // 8 x 8kB boot sectors (0x3F0000+) appear at 0x1F0000 to 0x1FFFFF. The extension at 0x200000+ is the
-        // lower half of the chip, which is all 64kB sectors.
+        // 32Mbit top boot (MX29LV320ET and the others in xenium_is_4mb_flash()). The CPLD maps the standard
+        // 2MB layout to the upper half of the chip, so the chip's 8 x 8kB boot sectors (0x3F0000+) appear at
+        // 0x1F0000 to 0x1FFFFF. The extension at 0x200000+ is the lower half of the chip, which is all 64kB sectors.
         if (address >= 0x200000) return 39 + (address - 0x200000) / XENIUM_FLASH_SECTOR_SIZE; // 39 to 70
         if (address <= 0x1EFFFF) return address / XENIUM_FLASH_SECTOR_SIZE;                 // 0 to 30
         return 31 + (address - 0x1F0000) / 0x2000;                                        // 31 to 38
@@ -245,6 +245,13 @@ void xenium_chip_ids(uint8_t *manufacturer_id, uint8_t *device_id) {
     xenium_set_bank(original_bank);
 }
 
+bool xenium_is_4mb_flash(uint8_t manufacturer_id, uint8_t device_id) {
+    return (manufacturer_id == 0xC2 && device_id == XENIUM_DEVICE_ID_4MB) || // Macronix MX29LV320T / MX29LV320ET
+           (manufacturer_id == 0x01 && device_id == 0xF6) ||                 // AMD / Spansion AM29LV320DT, S29AL032D (top)
+           (manufacturer_id == 0x04 && device_id == 0xF6) ||                 // Fujitsu MBM29LV320TE
+           (manufacturer_id == 0x20 && device_id == 0xCA);                   // ST / Numonyx M29W320DT
+}
+
 bool xenium_cpld_has_4mb(void) {
     // Write bank 0x01 with bit 7 clear. A 4MB capable CPLD reads bit 7 back as '0', older ones always read '1'.
     // Variant k also reads bit 6 as '1', but bit 7 is the test that the 4MB support itself works.
@@ -267,7 +274,7 @@ uint32_t xenium_flash_detect(void) {
     uint8_t manufacturer_id, device_id;
     xenium_chip_ids(&manufacturer_id, &device_id);
     // The sector geometry follows the chip, but the extension is only reachable if the CPLD drives A21
-    flash_is_4mb = (device_id == XENIUM_DEVICE_ID_4MB);
+    flash_is_4mb = xenium_is_4mb_flash(manufacturer_id, device_id);
     bool has_ext = flash_is_4mb && xenium_cpld_has_4mb();
     return has_ext ? XENIUM_FLASH_SIZE_MAX : XENIUM_FLASH_SIZE;
 }
