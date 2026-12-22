@@ -7,6 +7,7 @@ See https://github.com/Ryzee119/OpenXenium.
 * Dump the full flash memory of the modchip to the Xbox harddrive.
 * Write a full flash dump to the Xenium
 * Write a XeniumOS v2.3.1 update file to the modchip.
+* Supports 4MB OpenXeniums, to write PrometheOS or XeniumOS, once they have the updated CPLD code and a 4MB flash.
 
 <img src=".github/image.png" alt="basic" width="75%"/>
 
@@ -23,3 +24,5 @@ mkdir build && cd build
 cmake .. -DCMAKE_TOOLCHAIN_FILE=lib/nxdk/share/toolchain-nxdk.cmake
 cmake --build .
 ```
+
+Shout out to Ryzee119 for making the inital application! 
