@@ -234,12 +234,12 @@ int main()
                             text_colour = COLOUR_GREEN;
                             chip_size = "2MB";
                         }
-                        else if (device_id == XENIUM_DEVICE_ID_4MB && xenium_cpld_has_4mb())
+                        else if (xenium_is_4mb_flash(manufacturer_id, device_id) && xenium_cpld_has_4mb())
                         {
                             text_colour = COLOUR_GREEN;
                             chip_size = "4MB";
                         }
-                        else if (device_id == XENIUM_DEVICE_ID_4MB)
+                        else if (xenium_is_4mb_flash(manufacturer_id, device_id))
                         {
                             // The extra 2MB needs a CPLD that drives A21. Only the standard 2MB can be used.
                             text_colour = COLOUR_ORANGE;
