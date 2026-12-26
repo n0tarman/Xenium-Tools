@@ -1,6 +1,6 @@
 # Xenium-Tools
 A tool to perform some basic functions to support the OpenXenium modchip on the Original Xbox console.  
-See https://github.com/Ryzee119/OpenXenium.
+See https://github.com/Ryzee119/OpenXenium. Shout out to Ryzee119 for making the inital application!
 
 * Basic detection that the Xenium modchip is working
 * Cycle the RGB led
@@ -8,8 +8,8 @@ See https://github.com/Ryzee119/OpenXenium.
 * Write a full flash dump to the Xenium
 * Write a XeniumOS v2.3.1 update file to the modchip.
 * Supports 4MB OpenXeniums, to write PrometheOS or XeniumOS, once they have the updated CPLD code and a 4MB flash.
-
-Shout out to Ryzee119 for making the inital application! 
+- Macronix MX29LV320T / MX29LV320ET AMD / Spansion AM29LV320DT, S29AL032D Fujitsu MBM29LV320TE ST / Numonyx M29W320DT
+* Run the shell script to build xbe if you ever need to.
 
 <img src=".github/image.png" alt="basic" width="75%"/>
 
