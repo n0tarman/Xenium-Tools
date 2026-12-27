@@ -13,6 +13,9 @@ See https://github.com/Ryzee119/OpenXenium. Shout out to Ryzee119 for making the
 
 <img src=".github/image.png" alt="basic" width="75%"/>
 
+## CPLD update
+- https://github.com/n0tarman/OpenXenium has the CPLD code for 4MB support
+
 ## Build (Original Xbox)
 Setup [nxdk](https://github.com/XboxDev/nxdk/) dependancies.
 ```
@@ -26,4 +29,5 @@ mkdir build && cd build
 cmake .. -DCMAKE_TOOLCHAIN_FILE=lib/nxdk/share/toolchain-nxdk.cmake
 cmake --build .
 ```
+
 
